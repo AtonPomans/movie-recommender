@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Movie Recommender Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; }
+    #search-results div { padding: 6px; cursor: pointer; border-bottom: 1px solid #ddd; }
+    #search-results div:hover { background: #f0f0f0; }
+    .rating-item { margin-bottom: 10px; }
+    .remove { color: red; cursor: pointer; margin-left: 10px; }
+    .filters { margin: 15px 0; padding: 10px; border: 1px solid #ddd; }
+  </style>
+</head>
+
+<body>
+<h1>Movie Recommender Demo</h1>
+
+<!-- Search -->
+<input id="search" type="text" placeholder="Search for a movie..." style="width:100%; padding:10px;">
+<div id="search-results"></div>
+
+<h2>Your Ratings</h2>
+<div id="ratings-list"></div>
+
+<!-- FILTERS -->
+<div class="filters">
+  <h3>Filters</h3>
+
+  <div>
+    <strong>Genres:</strong><br>
+    <label><input type="checkbox" class="genre-filter" value="Action"> Action</label>
+    <label><input type="checkbox" class="genre-filter" value="Drama"> Drama</label>
+    <label><input type="checkbox" class="genre-filter" value="Comedy"> Comedy</label>
+    <label><input type="checkbox" class="genre-filter" value="Thriller"> Thriller</label>
+    <label><input type="checkbox" class="genre-filter" value="Sci-Fi"> Sci-Fi</label>
+  </div>
+
+  <br>
+
+  <div>
+    <strong>Year range:</strong><br>
+    Min:
+    <input id="minYear" type="number" value="0" style="width:80px;">
+    Max:
+    <input id="maxYear" type="number" value="9999" style="width:80px;">
+  </div>
+</div>
+
+<button onclick="sendRecommend()">Get Recommendations</button>
+
+<h2>Results</h2>
+<div id="results"></div>
+
+<script>
+let movies = [];
+let userRatings = {};
+
+async function loadMovies() {
+  const res = await fetch("/movies");
+  movies = await res.json();
+}
+loadMovies();
+
+document.getElementById("search").addEventListener("input", function() {
+  const q = this.value.toLowerCase();
+  const out = document.getElementById("search-results");
+  out.innerHTML = "";
+
+  if (q.length < 2) return;
+
+  movies
+    .filter(m => m.title.toLowerCase().includes(q))
+    .slice(0, 10)
+    .forEach(m => {
+      const div = document.createElement("div");
+      div.textContent = m.title;
+      div.onclick = () => selectMovie(m);
+      out.appendChild(div);
+    });
+});
+
+function selectMovie(movie) {
+  document.getElementById("search-results").innerHTML = "";
+  const rating = prompt(`Rate ${movie.title} from 0 to 5:`);
+
+  if (rating !== null) {
+    userRatings[movie.movieId] = Number(rating);
+    updateRatingsList();
+  }
+}
+
+function updateRatingsList() {
+  const list = document.getElementById("ratings-list");
+  list.innerHTML = "";
+
+  for (const [movieId, rating] of Object.entries(userRatings)) {
+    const movie = movies.find(m => m.movieId == movieId);
+    const div = document.createElement("div");
+    div.className = "rating-item";
+    div.innerHTML = `
+      <strong>${movie.title}</strong> — ${rating}
+      <span class="remove" onclick="removeRating(${movieId})">✖</span>
+    `;
+    list.appendChild(div);
+  }
+}
+
+function removeRating(id) {
+  delete userRatings[id];
+  updateRatingsList();
+}
+
+async function sendRecommend() {
+  const genres = Array.from(
+    document.querySelectorAll(".genre-filter:checked")
+  ).map(cb => cb.value);
+
+  const minYear = parseInt(document.getElementById("minYear").value) || 0;
+  const maxYear = parseInt(document.getElementById("maxYear").value) || 9999;
+
+  const payload = {
+    ratings: Object.entries(userRatings).map(([movieId, rating]) => ({
+      movieId: Number(movieId),
+      rating: rating
+    })),
+    Filters: {
+      genres: genres,
+      minYear: minYear,
+      maxYear: maxYear
+    }
+  };
+
+  const res = await fetch("/recommend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await res.json();
+
+  const out = document.getElementById("results");
+  out.innerHTML = "";
+
+  if (data.error) {
+    out.innerHTML = `<p style="color:red;">${data.error}</p>`;
+    return;
+  }
+
+  data.recommendations.forEach(([movieId, score]) => {
+    const movie = movies.find(m => m.movieId == movieId);
+    if (movie) {
+      out.innerHTML += `<div><strong>${movie.title}</strong> — score ${score.toFixed(3)}</div>`;
+    }
+  });
+}
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+<!-- <!DOCTYPE html> -->
+<!-- <html> -->
+<!-- <head> -->
+<!--   <title>Movie Recommender Demo</title> -->
+<!--   <style> -->
+<!--     body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; } -->
+<!--     #search-results div { padding: 6px; cursor: pointer; border-bottom: 1px solid #ddd; } -->
+<!--     #search-results div:hover { background: #f0f0f0; } -->
+<!--     .star { cursor: pointer; font-size: 22px; color: gold; } -->
+<!--     .rating-item { margin-bottom: 10px; } -->
+<!--     .remove { color: red; cursor: pointer; margin-left: 10px; } -->
+<!--   </style> -->
+<!-- </head> -->
+<!---->
+<!-- <body> -->
+<!-- <h1>Movie Recommender Demo</h1> -->
+<!---->
+<!-- <!-- Search --> -->
+<!-- <input id="search" type="text" placeholder="Search for a movie..." style="width:100%; padding:10px;"> -->
+<!-- <div id="search-results"></div> -->
+<!---->
+<!-- <h2>Your Ratings</h2> -->
+<!-- <div id="ratings-list"></div> -->
+<!---->
+<!-- <button onclick="sendRecommend()">Get Recommendations</button> -->
+<!---->
+<!-- <h2>Results</h2> -->
+<!-- <div id="results"></div> -->
+<!---->
+<!-- <script> -->
+<!-- let movies = []; -->
+<!-- let userRatings = {}; -->
+<!---->
+<!-- async function loadMovies() { -->
+<!--   const res = await fetch("/movies"); -->
+<!--   movies = await res.json(); -->
+<!-- } -->
+<!-- loadMovies(); -->
+<!---->
+<!-- document.getElementById("search").addEventListener("input", function() { -->
+<!--   const q = this.value.toLowerCase(); -->
+<!--   const out = document.getElementById("search-results"); -->
+<!--   out.innerHTML = ""; -->
+<!---->
+<!--   if (q.length < 2) return; -->
+<!---->
+<!--   const matches = movies.filter(m => m.title.toLowerCase().includes(q)).slice(0, 10); -->
+<!---->
+<!--   matches.forEach(m => { -->
+<!--     const div = document.createElement("div"); -->
+<!--     div.innerHTML = m.title; -->
+<!--     div.onclick = () => { selectMovie(m); }; -->
+<!--     out.appendChild(div); -->
+<!--   }); -->
+<!-- }); -->
+<!---->
+<!-- function selectMovie(movie) { -->
+<!--   document.getElementById("search-results").innerHTML = ""; -->
+<!---->
+<!--   const rating = prompt(`Rate ${movie.title} from 0 to 5:`); -->
+<!---->
+<!--   if (rating !== null) { -->
+<!--     userRatings[movie.movieId] = Number(rating); -->
+<!--     updateRatingsList(); -->
+<!--   } -->
+<!-- } -->
+<!---->
+<!-- function updateRatingsList() { -->
+<!--   const list = document.getElementById("ratings-list"); -->
+<!--   list.innerHTML = ""; -->
+<!---->
+<!--   for (const [movieId, rating] of Object.entries(userRatings)) { -->
+<!--     const movie = movies.find(m => m.movieId == movieId); -->
+<!---->
+<!--     const div = document.createElement("div"); -->
+<!--     div.classList.add("rating-item"); -->
+<!--     div.innerHTML = ` -->
+<!--       <strong>${movie.title}</strong> — ${rating} -->
+<!--       <span class="remove" onclick="removeRating(${movieId})">✖</span> -->
+<!--     `; -->
+<!--     list.appendChild(div); -->
+<!--   } -->
+<!-- } -->
+<!---->
+<!-- function removeRating(id) { -->
+<!--   delete userRatings[id]; -->
+<!--   updateRatingsList(); -->
+<!-- } -->
+<!---->
+<!-- async function sendRecommend() { -->
+<!--   console.log("sendRecommend() START"); -->
+<!---->
+<!--   console.log("userRatings:", userRatings); -->
+<!---->
+<!---->
+<!--   const payload = { -->
+<!--     ratings: Object.entries(userRatings).map(([movieId, rating]) => ({ -->
+<!--       movieId: Number(movieId), -->
+<!--       rating: rating -->
+<!--     })), -->
+<!---->
+<!--     // NEW: send empty filters so backend works -->
+<!--     Filters: { -->
+<!--       genres: [], -->
+<!--       minYear: 0, -->
+<!--       maxYear: 9999 -->
+<!--     } -->
+<!--   }; -->
+<!---->
+<!--   const res = await fetch("/recommend", { -->
+<!--     method: "POST", -->
+<!--     headers: { "Content-Type": "application/json" }, -->
+<!--     body: JSON.stringify(payload) -->
+<!--   }); -->
+<!---->
+<!--   const data = await res.json(); -->
+<!---->
+<!--   const out = document.getElementById("results"); -->
+<!--   out.innerHTML = ""; -->
+<!---->
+<!--   if (data.error) { -->
+<!--     out.innerHTML = `<p style="color:red;">${data.error}</p>`; -->
+<!--     return; -->
+<!--   } -->
+<!---->
+<!--   data.recommendations.forEach(r => { -->
+<!--     const movie = movies.find(m => m.movieId == r[0]); -->
+<!--     if (movie) { -->
+<!--       out.innerHTML += `<div><strong>${movie.title}</strong> — score ${r[1].toFixed(3)}</div>`; -->
+<!--     } -->
+<!--   }); -->
+<!-- } -->
+<!-- </script> -->
+<!-- </body> -->
+<!-- </html> -->
+<!---->

@@ -1,0 +1,24 @@
+cat << 'EOF' > .gitignore
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Large / unused MovieLens files
+data/ml-32m.zip
+data/ml-32m/ratings.csv
+data/ml-32m/tags.csv
+data/ml-32m/links.csv
+data/ml-32m/checksums.txt
+data/ml-32m/README.txt
+
+# Unnecessary scripts
+scripts/recommend.py
+scripts/build_metadata.py
+
+# Unnecessary metadata file (old build)
+data/movie_metadata.json
+EOF
